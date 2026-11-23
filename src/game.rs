@@ -187,6 +187,10 @@ pub struct Game {
 }
 
 impl Game {
+    pub fn analytics_playing(&self) -> bool {
+        matches!(self.state, GameState::Gameplay(_)) && !self.settings_open && !self.help_open
+    }
+
     pub async fn new() -> Self {
         // Seed macroquad's shared generator from the wall clock so `random_u64`
         // (the per-campaign seed source) actually varies launch to launch — left

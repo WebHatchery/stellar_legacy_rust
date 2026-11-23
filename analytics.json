@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "endpoint": "https://webhatchery.au/game_analytics/api/v1/events",
+  "game": "stellar_legacy",
+  "write_key": "hs-cefab250c13ecfabf6cae21d3e93b4abfad7bbb4671f4f96"
+}
