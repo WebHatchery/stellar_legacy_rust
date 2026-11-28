@@ -65,6 +65,35 @@ fn current_decision_key(sim: &SimState) -> Option<String> {
     }
 }
 
+fn startup_window_settings(game_name: &str) -> GameSettings {
+    let mut settings = GameSettings::load(game_name);
+    let capture_mode = macroquad_toolkit::capture::capture_requested("STELLAR_LEGACY");
+    #[cfg(target_arch = "wasm32")]
+    {
+        // Browsers require a user gesture to enter fullscreen after reload.
+        settings.fullscreen = false;
+    }
+    if capture_mode {
+        settings.fullscreen = false;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if !capture_mode && settings.fullscreen {
+        set_fullscreen(true);
+    }
+    settings
+}
+
+fn ordered_legacy_ids(data: &GameData) -> Vec<String> {
+    let mut ids = GameData::sorted_ids(&data.legacies);
+    ids.sort_by_key(|id| match id.as_str() {
+        "preservers" => 0,
+        "adaptors" => 1,
+        "wanderers" => 2,
+        _ => 3,
+    });
+    ids
+}
+
 pub struct Game {
     checkpoints: checkpoints::Checkpoints,
     data: GameData,
@@ -72,6 +101,8 @@ pub struct Game {
     chronicle: ChronicleStore,
     /// Cross-playthrough achievements (GDD §10), persisted separately.
     achievements: Achievements,
+    /// Unsaved unlocks remain pending if storage is temporarily unavailable.
+    achievements_dirty: bool,
     notifications: NotificationManager,
     /// Procedural ambience and redundant state-change cues.
     audio: AudioManager,
@@ -211,29 +242,10 @@ impl Game {
         // Menu display order: Preservers first — the founders' path reads as
         // the intuitive default — then the rest in stable sorted-id order.
         // Purely cosmetic: legacy choice is the player's, never RNG-driven.
-        let mut legacy_ids = GameData::sorted_ids(&data.legacies);
-        legacy_ids.sort_by_key(|id| match id.as_str() {
-            "preservers" => 0,
-            "adaptors" => 1,
-            "wanderers" => 2,
-            _ => 3,
-        });
+        let legacy_ids = ordered_legacy_ids(&data);
         let save_exists = save::save_exists(&data.config);
         let display = DisplaySettings::load(&data.config.game_name);
-        let mut window_settings = GameSettings::load(&data.config.game_name);
-        let capture_mode = macroquad_toolkit::capture::capture_requested("STELLAR_LEGACY");
-        #[cfg(target_arch = "wasm32")]
-        {
-            // Browsers require a user gesture to enter fullscreen after reload.
-            window_settings.fullscreen = false;
-        }
-        if capture_mode {
-            window_settings.fullscreen = false;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if !capture_mode && window_settings.fullscreen {
-            set_fullscreen(true);
-        }
+        let window_settings = startup_window_settings(&data.config.game_name);
         let crt_style = display.crt_style();
         ui::term::set_phosphor(display.phosphor);
         macroquad_toolkit::ui::set_min_ui_font_size(ui::MIN_FONT_SIZE);
@@ -256,6 +268,7 @@ impl Game {
             state: GameState::Menu(MenuState::new(save_exists)),
             chronicle,
             achievements,
+            achievements_dirty: false,
             notifications: NotificationManager::new(),
             audio,
             events: EventBus::new(),
@@ -689,7 +702,15 @@ impl Game {
             }
         }
         if changed && !self.instant_reveal {
-            let _ = crate::achievements::save(&self.achievements, &self.data.config.game_name);
+            self.achievements_dirty = true;
+        }
+        if self.achievements_dirty && !self.instant_reveal {
+            match crate::achievements::save(&self.achievements, &self.data.config.game_name) {
+                Ok(()) => self.achievements_dirty = false,
+                Err(error) => self
+                    .notifications
+                    .warning(format!("Achievement save failed; will retry: {error}")),
+            }
         }
     }
 }

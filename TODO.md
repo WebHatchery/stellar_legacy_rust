@@ -4,10 +4,9 @@ Reviewed 2026-11-16 against the current source and project plans. Agent-only wor
 ordered by priority: P1 fixes/reliability, then P2 improvements. Verification uses
 local builds and agent-driven input; investigation items are not confirmed bugs.
 
-- [ ] **P1 — Preserve achievement data on storage failure.** `src/achievements.rs::load` defaults on
-  every read error and `src/game.rs` discards achievement-save failures. Distinguish
-  missing/corrupt/unreadable data, report failed writes, and avoid replacing a damaged registry
-  before explicit recovery.
+- [ ] **P1 — Preserve achievement data on read failure.** `src/achievements.rs::load` defaults on
+  every read error. Distinguish missing/corrupt/unreadable data, report failures, and avoid replacing
+  a damaged registry before explicit recovery.
 
 - [ ] **P1 — Diagnose missing textures and audio.** Handle ignored asset-pack/texture load results
   in `src/game.rs` and sound decoding in `src/audio.rs`. Keep deliberate fallbacks but name failed
