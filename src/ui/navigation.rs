@@ -72,7 +72,7 @@ pub fn draw(ctx: &GameplayCtx<'_>, pointer: Pointer, actions: &mut Vec<UiAction>
     let sections = current.sections(ctx.sim.contract.is_none());
     draw_screen_sections(ctx, &sections, pointer, actions);
     draw_context_subtabs(ctx, current, pointer);
-    draw_utilities_toggle(ctx, pointer);
+    draw_utilities_toggle(pointer);
 }
 
 fn draw_destinations(
@@ -185,60 +185,13 @@ fn draw_context_subtabs(ctx: &GameplayCtx<'_>, current: Destination, pointer: Po
     }
 }
 
-fn draw_utilities_toggle(ctx: &GameplayCtx<'_>, pointer: Pointer) {
-    let open = ctx.presentation.utilities.get();
+fn draw_utilities_toggle(pointer: Pointer) {
     if cog_button(
         Rect::new(logical_width() - 60.0, 78.0, 44.0, 44.0),
         "Menu",
-        open,
+        false,
         pointer,
     ) {
-        ctx.presentation.utilities.set(!open);
-    }
-}
-
-/// The cog menu, also opened and closed by Esc.
-pub fn draw_utilities(ctx: &GameplayCtx<'_>, pointer: Pointer, actions: &mut Vec<UiAction>) {
-    if !ctx.presentation.utilities.get() {
-        return;
-    }
-    actions.clear();
-    let rect = Rect::new(logical_width() - 352.0, 128.0, 336.0, 320.0);
-    macroquad_toolkit::ui::occlude(rect);
-    // The menu sits over bridge copy and status text. Its panel is opaque, so
-    // keep the layout audit focused on the menu's own controls.
-    let _modal_region = Region::on(rect, term::panel());
-    term_panel(rect, Some("Menu"));
-    for (i, (label, action)) in [
-        ("Save game", UiAction::SaveGame),
-        ("Settings", UiAction::OpenSettings),
-        ("Help", UiAction::OpenHelp),
-        ("Return to menu", UiAction::ToMenu),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        if term_button(
-            Rect::new(
-                rect.x + 16.0,
-                rect.y + 48.0 + i as f32 * 52.0,
-                rect.w - 32.0,
-                44.0,
-            ),
-            label,
-            true,
-            pointer,
-        ) {
-            ctx.presentation.utilities.set(false);
-            actions.push(action);
-        }
-    }
-    if term_button(
-        Rect::new(rect.x + 16.0, rect.bottom() - 52.0, rect.w - 32.0, 44.0),
-        "Resume",
-        true,
-        pointer,
-    ) {
-        ctx.presentation.utilities.set(false);
+        macroquad_toolkit::menu::open();
     }
 }

@@ -23,8 +23,10 @@ use crate::ui::{self, UiAction};
 use macroquad::prelude::*;
 use macroquad_toolkit::achievements::Achievements;
 use macroquad_toolkit::assets::AssetManager;
+use macroquad_toolkit::audio::{group_volume, AudioGroup};
 use macroquad_toolkit::events::EventBus;
 use macroquad_toolkit::fx::{CrtOverlay, CrtStyle};
+use macroquad_toolkit::menu;
 use macroquad_toolkit::notifications::{
     NotificationAnchor, NotificationManager, NotificationRenderConfig,
 };
@@ -32,6 +34,9 @@ use macroquad_toolkit::prelude::end_virtual_ui_frame;
 use macroquad_toolkit::settings::GameSettings;
 use macroquad_toolkit::ui::{end_frame_neighbours, Pointer, ScrollArea};
 use std::cell::Cell;
+
+/// The terminal's restrained master mix applied under the shared volumes.
+const MIX: f32 = 0.35;
 
 /// True on the frame the number key for a 0-based list index (1..=9) is pressed.
 fn digit_pressed(index: usize) -> bool {
@@ -72,28 +77,19 @@ fn current_decision_key(sim: &SimState) -> Option<String> {
 /// clamped by the title bar and taskbar (1920×907 measured), which letterboxes
 /// the canvas down, so a fresh install starts fullscreen. An explicit windowed
 /// choice in Settings is still honoured.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn saved_window_settings(game_name: &str) -> GameSettings {
-    let defaults = GameSettings {
-        fullscreen: true,
-        ..GameSettings::default()
-    };
+    let defaults = default_window_settings();
     GameSettings::load_with_defaults(game_name, &defaults).unwrap_or(defaults)
 }
 
-fn startup_window_settings(game_name: &str) -> GameSettings {
-    let mut settings = saved_window_settings(game_name);
-    let capture_mode = macroquad_toolkit::capture::capture_requested("STELLAR_LEGACY");
-    #[cfg(target_arch = "wasm32")]
-    {
-        // Browsers require a user gesture to enter fullscreen after reload.
-        settings.fullscreen = false;
+/// Shared-settings defaults. Browsers need a user gesture for fullscreen, so
+/// the web build starts windowed.
+pub(crate) fn default_window_settings() -> GameSettings {
+    GameSettings {
+        fullscreen: !cfg!(target_arch = "wasm32"),
+        ..GameSettings::default()
     }
-    if capture_mode {
-        settings.fullscreen = false;
-    }
-    // Native fullscreen is requested at window creation (`window_conf`), so
-    // the first frame already has the full 1920×1080 surface.
-    settings
 }
 
 fn ordered_legacy_ids(data: &GameData) -> Vec<String> {
@@ -132,8 +128,6 @@ pub struct Game {
     crt_style: CrtStyle,
     /// Persisted CRT display preferences.
     display: DisplaySettings,
-    /// Shared toolkit settings whose fullscreen field drives the window.
-    window_settings: GameSettings,
     /// Persisted default council delegation applied to each new voyage (§5.4).
     delegation_defaults: crate::state::sim::DelegationSettings,
     /// Whether the F1 display-settings overlay is open.
@@ -235,6 +229,34 @@ impl Game {
         matches!(self.state, GameState::Gameplay(_)) && !self.settings_open && !self.help_open
     }
 
+    /// Whether a voyage is under way, for the shared menu's in-game entries.
+    pub fn in_game(&self) -> bool {
+        matches!(self.state, GameState::Gameplay(_))
+    }
+
+    /// Cue volume from the shared settings page, kept restrained under the
+    /// terminal's quiet mix.
+    pub(crate) fn cue_volume(&self) -> f32 {
+        group_volume(&menu::settings(), AudioGroup::Sfx, true) * MIX
+    }
+
+    /// React to the shared Escape menu.
+    pub fn handle_menu(&mut self, event: menu::MenuEvent) {
+        let action = match event {
+            menu::MenuEvent::ExitToMenu => UiAction::ToMenu,
+            menu::MenuEvent::Action("save") => UiAction::SaveGame,
+            menu::MenuEvent::Action("help") => UiAction::OpenHelp,
+            menu::MenuEvent::Action("options") => {
+                self.settings_open = true;
+                self.presentation.overlay_scroll.set(ScrollArea::new());
+                self.help_open = false;
+                return;
+            }
+            menu::MenuEvent::Action(_) | menu::MenuEvent::SettingsApplied(_) => return,
+        };
+        self.events.push(action);
+    }
+
     pub async fn new() -> Self {
         // Seed macroquad's shared generator from the wall clock so `random_u64`
         // (the per-campaign seed source) actually varies launch to launch — left
@@ -258,7 +280,6 @@ impl Game {
         let legacy_ids = ordered_legacy_ids(&data);
         let save_exists = save::save_exists(&data.config);
         let display = DisplaySettings::load(&data.config.game_name);
-        let window_settings = startup_window_settings(&data.config.game_name);
         let crt_style = display.crt_style();
         ui::term::set_phosphor(display.phosphor);
         macroquad_toolkit::ui::set_min_ui_font_size(ui::MIN_FONT_SIZE);
@@ -290,7 +311,6 @@ impl Game {
             crt: CrtOverlay::new(),
             crt_style,
             display,
-            window_settings,
             delegation_defaults,
             settings_open: false,
             help_open: false,
@@ -362,22 +382,15 @@ impl Game {
             self.settings_open = false;
         }
         // Esc closes whichever panel is open (help first, then settings);
-        // with none open during play it toggles the cog menu.
-        if self.boot.is_done() && is_key_pressed(KeyCode::Escape) {
+        // otherwise it falls through to the shared menu.
+        if self.boot.is_done()
+            && (self.help_open || self.settings_open)
+            && macroquad_toolkit::menu::take_escape()
+        {
             if self.help_open {
                 self.help_open = false;
-            } else if self.settings_open {
+            } else {
                 self.settings_open = false;
-            } else if let GameState::Gameplay(gameplay) = &self.state {
-                let sim = &gameplay.sim;
-                let blocked = sim.authority.pending_review.is_some()
-                    || sim.pending_event.is_some()
-                    || sim.pending_dilemma.is_some()
-                    || sim.terminal.is_some();
-                if !blocked {
-                    let menu = &self.presentation.utilities;
-                    menu.set(!menu.get());
-                }
             }
         }
 
@@ -397,12 +410,12 @@ impl Game {
         self.gather_keyboard_actions(&mut actions);
         let mut transition = None;
         for action in actions {
-            self.audio.cue(Cue::Button, self.display.audio_volume);
+            self.audio.cue(Cue::Button, self.cue_volume());
             if matches!(
                 action,
                 UiAction::ResolveEvent(_) | UiAction::ResolveDilemma(_)
             ) {
-                self.audio.cue(Cue::Resolution, self.display.audio_volume);
+                self.audio.cue(Cue::Resolution, self.cue_volume());
             }
             let tutorial_action = action.clone();
             if let Some(t) = self.apply_action(action) {
@@ -418,10 +431,10 @@ impl Game {
         // auto-advance the month clock under way, or run the decision countdown.
         self.update_realtime(dt);
         self.update_checkpoints(get_frame_time());
-        let ambience = self.display.ambience
+        let ambience_volume = group_volume(&menu::settings(), AudioGroup::Ambience, true) * MIX;
+        let ambience = ambience_volume > 0.0
             && matches!(&self.state, GameState::Gameplay(gameplay) if gameplay.sim.contract.is_some() && gameplay.sim.debrief.is_none() && gameplay.sim.terminal.is_none());
-        self.audio
-            .update_ambience(ambience, self.display.audio_volume);
+        self.audio.update_ambience(ambience, ambience_volume);
     }
 
     /// Terminal-style keyboard navigation. On the menu, number keys pick a
@@ -434,7 +447,7 @@ impl Game {
         if matches!(self.state, GameState::Gameplay(_)) && is_key_pressed(KeyCode::Space) {
             actions.push(UiAction::TogglePause);
         }
-        if self.settings_open || self.help_open || self.presentation.utilities.get() {
+        if self.settings_open || self.help_open {
             return;
         }
 
@@ -462,7 +475,7 @@ impl Game {
             if is_key_pressed(KeyCode::Enter) {
                 actions.push(UiAction::StartNewGame);
             }
-            if is_key_pressed(KeyCode::Escape) {
+            if macroquad_toolkit::menu::take_escape() {
                 actions.push(UiAction::BackToMainMenu);
             }
             return;
@@ -533,24 +546,14 @@ impl Game {
     fn apply_display_action(&mut self, action: crate::ui::settings::DisplayAction) {
         use crate::ui::settings::DisplayAction;
         match action {
-            DisplayAction::ToggleFullscreen => {
-                self.window_settings.toggle_fullscreen();
-                if let Err(err) = self.window_settings.save(&self.data.config.game_name) {
-                    self.notifications
-                        .warning(format!("Fullscreen changed but not saved: {err}"));
-                }
-                return;
-            }
             DisplayAction::ToggleCrt => self.display.crt_enabled = !self.display.crt_enabled,
             DisplayAction::ToggleScanlines => self.display.scanlines = !self.display.scanlines,
             DisplayAction::ToggleFlicker => self.display.flicker = !self.display.flicker,
             DisplayAction::SetPhosphor(p) => self.display.phosphor = p,
-            DisplayAction::SetAudio(value) => self.display.audio_volume = value.clamp(0.0, 1.0),
             DisplayAction::SetTextScale(value) => {
                 self.display.text_scale = value.clamp(0.75, 1.5);
                 self.presentation.overlay_scroll.set(ScrollArea::new());
             }
-            DisplayAction::ToggleAmbience => self.display.ambience = !self.display.ambience,
             DisplayAction::ToggleTutorial => {
                 self.display.tutorial_enabled = !self.display.tutorial_enabled;
                 if self.display.tutorial_enabled {

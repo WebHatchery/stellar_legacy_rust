@@ -141,11 +141,7 @@ fn draw_screen(ctx: &GameplayCtx<'_>, pointer: Pointer, actions: &mut Vec<UiActi
         logical_width() - 32.0,
         logical_height() - 144.0,
     );
-    let content_pointer = if ctx.presentation.utilities.get() {
-        pointer.suppressed()
-    } else {
-        pointer
-    };
+    let content_pointer = pointer;
     let _content_bounds = Region::new(content);
     match screen {
         Screen::Dashboard => bridge::draw(ctx, content, content_pointer, actions),
@@ -163,8 +159,6 @@ fn draw_screen(ctx: &GameplayCtx<'_>, pointer: Pointer, actions: &mut Vec<UiActi
 }
 
 fn draw_overlays(ctx: &GameplayCtx<'_>, pointer: Pointer, actions: &mut Vec<UiAction>) {
-    navigation::draw_utilities(ctx, pointer, actions);
-
     // A pending authority decision blocks everything else (GDD §9 step 4):
     // discard screen intents and only accept the modal's.
     if ctx.sim.authority.pending_review.is_some() {

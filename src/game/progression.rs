@@ -22,33 +22,32 @@ impl Game {
         if report.decision_required {
             self.notifications.warning("The council must decide.");
             self.audio
-                .cue(crate::audio::Cue::Council, self.display.audio_volume);
+                .cue(crate::audio::Cue::Council, self.cue_volume());
         }
         if report.new_house {
             self.notifications
                 .warning("The founders' line is gone. A new house takes the chair.");
             self.audio
-                .cue(crate::audio::Cue::Succession, self.display.audio_volume);
+                .cue(crate::audio::Cue::Succession, self.cue_volume());
         }
         if let Some(outcome) = report.terminal.as_ref() {
             self.notifications.danger(outcome.reason.label());
             self.audio
-                .cue(crate::audio::Cue::GameOver, self.display.audio_volume);
+                .cue(crate::audio::Cue::GameOver, self.cue_volume());
         } else if report.critical_warning {
             self.notifications
                 .warning("Life support critical. Recovery review paused the voyage.");
         }
         if report.leader_died {
             self.audio
-                .cue(crate::audio::Cue::Succession, self.display.audio_volume);
+                .cue(crate::audio::Cue::Succession, self.cue_volume());
         }
         if report.phase_changed.is_some() {
-            self.audio
-                .cue(crate::audio::Cue::Phase, self.display.audio_volume);
+            self.audio.cue(crate::audio::Cue::Phase, self.cue_volume());
         }
         if let Some((score, level)) = report.contract_completed {
             self.audio
-                .cue(crate::audio::Cue::Homecoming, self.display.audio_volume);
+                .cue(crate::audio::Cue::Homecoming, self.cue_volume());
             self.conclude_contract(score, level);
         }
 

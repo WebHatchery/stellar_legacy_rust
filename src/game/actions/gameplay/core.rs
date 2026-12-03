@@ -57,10 +57,7 @@ impl Game {
         action: UiAction,
     ) -> Option<StateTransition> {
         match action {
-            UiAction::ReviewReturnHome => {
-                self.presentation.utilities.set(false);
-                None
-            }
+            UiAction::ReviewReturnHome => None,
 
             _ => None,
         }

@@ -88,8 +88,8 @@ a keyboard is optional. Drag lists to scroll.
 | **Voyage / Drydock / Market** | Choose and prepare charters, and trade while in port. |
 | **Voyage / Contract** | Follow mission progress; tap **REVIEW MANDATE** for authority rules. |
 | **History** | Read earlier voyages, obligations, milestones and the full ship's log. |
-| **Cog menu (Esc) / Save game / Return to menu** | Save your campaign or return to the menu; use **CONTINUE** to resume a saved game. |
-| **Cog menu / Settings / Help** | Adjust display, sound, tutorial and council-default settings, or read controls and identity guidance. |
+| **Cog or Esc menu** | Resume, Settings (volume, ambience, fullscreen), Display Options, Save Game, Help, Exit to Menu or Exit Game; use **CONTINUE** to resume a saved game. |
+| **Display Options (F1)** | Adjust text size, colour scheme, CRT effects, tutorial and council-default settings. |
 
 Saves are local. On Windows, **HELP → OPEN SAVE FOLDER** opens their location.
 Campaigns autosave every 30 seconds of active application time, including in
@@ -138,8 +138,8 @@ recovery, so a shortage cannot hide a due commitment.
 
 The game is designed for a single 1920×1080 desktop canvas. Larger or smaller
 windows, and the browser canvas, show that same layout scaled to fit. In
-**Settings**, **Text size** is a 75–150% preference with a visible
-**Reset** button; it defaults to 100% and saves automatically. The settings dialog keeps **Close settings** fixed while
+**Display Options**, **Text size** is a 75–150% preference with a visible
+**Reset** button; it defaults to 100% and saves automatically. The dialog keeps **Close options** fixed while
 its contents scroll. It does not change the simulation or campaign save.
 
 Color scheme offers Amber (default), Green and Slate. Scanlines and flicker

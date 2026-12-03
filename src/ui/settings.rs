@@ -17,11 +17,8 @@ pub enum DisplayAction {
     ToggleScanlines,
     ToggleFlicker,
     SetPhosphor(Phosphor),
-    SetAudio(f32),
     SetTextScale(f32),
-    ToggleAmbience,
     ToggleTutorial,
-    ToggleFullscreen,
     /// Flip whether this category is delegated by default in new voyages.
     ToggleDelegationDefault(EventCategory),
     Close,
@@ -29,7 +26,6 @@ pub enum DisplayAction {
 
 pub fn draw(
     display: &DisplaySettings,
-    fullscreen: bool,
     delegation: &DelegationSettings,
     presentation: &crate::ui::presentation::Presentation,
     pointer: Pointer,
@@ -38,20 +34,16 @@ pub fn draw(
     draw_rectangle(0.0, 0.0, bounds.w, bounds.h, Color::new(0.0, 0.0, 0.0, 0.8));
     occlude(bounds);
     let layout = layout(bounds.w, bounds.h, display.text_scale);
-    term_panel(layout.panel, Some("SETTINGS"));
+    term_panel(layout.panel, Some("DISPLAY OPTIONS"));
     // The settings panel covers the underlying menu, while the dimmed margins
     // remain visible as orientation. Register the opaque panel for collision
     // and contrast auditing so covered menu labels are not counted as peers.
     let _modal_region = Region::on(layout.panel, term::panel());
-    let entries = build_entries(display, delegation, fullscreen);
+    let entries = build_entries(display, delegation);
     draw_entries(entries, layout, presentation, pointer)
 }
 
-fn build_entries(
-    display: &DisplaySettings,
-    delegation: &DelegationSettings,
-    fullscreen: bool,
-) -> Vec<Entry> {
+fn build_entries(display: &DisplaySettings, delegation: &DelegationSettings) -> Vec<Entry> {
     let toggle = |label: &str, on: bool, action| {
         Entry::Row(Row {
             label: label.into(),
@@ -67,7 +59,6 @@ fn build_entries(
             1.5,
             DisplayAction::SetTextScale,
         )),
-        toggle("Fullscreen", fullscreen, DisplayAction::ToggleFullscreen),
         Entry::Row(Row {
             label: "Color scheme".into(),
             choices: Phosphor::ALL
@@ -93,19 +84,6 @@ fn build_entries(
             DisplayAction::ToggleScanlines,
         ),
         toggle("Flicker", display.flicker, DisplayAction::ToggleFlicker),
-        Entry::Header("Sound"),
-        Entry::Row(Row::scale(
-            "Audio volume",
-            display.audio_volume,
-            0.0,
-            1.0,
-            DisplayAction::SetAudio,
-        )),
-        toggle(
-            "Underway ambience",
-            display.ambience,
-            DisplayAction::ToggleAmbience,
-        ),
         Entry::Header("Guidance"),
         toggle(
             "Guided tutorial",
@@ -234,7 +212,7 @@ fn draw_entries(
     }
     scroll.draw_scrollbar(layout.view, total);
     presentation.overlay_scroll.set(scroll);
-    if term_button(layout.close, "Close settings", true, pointer) {
+    if term_button(layout.close, "Close options", true, pointer) {
         actions.push(DisplayAction::Close);
     }
     actions
@@ -261,12 +239,7 @@ impl Row {
                     false,
                     action((value - 0.05).max(min)),
                 ),
-                (
-                    "Reset".into(),
-                    true,
-                    false,
-                    action(if label == "Audio volume" { 0.35 } else { 1.0 }),
-                ),
+                ("Reset".into(), true, false, action(1.0)),
                 (
                     "Larger".into(),
                     value < max - 0.001,

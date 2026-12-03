@@ -87,12 +87,8 @@ pub struct DisplaySettings {
     pub flicker: bool,
     /// Color scheme for the interface and overlay.
     pub phosphor: Phosphor,
-    /// Master mix, deliberately restrained by default.
-    pub audio_volume: f32,
     /// Independent text enlargement; it does not change panel geometry.
     pub text_scale: f32,
-    /// Underway engine-room ambience; cues remain available when disabled.
-    pub ambience: bool,
     /// Whether the guided first-voyage tutorial is available.
     #[serde(default = "default_tutorial_enabled")]
     pub tutorial_enabled: bool,
@@ -109,9 +105,7 @@ impl Default for DisplaySettings {
             scanlines: false,
             flicker: false,
             phosphor: Phosphor::Amber,
-            audio_volume: 0.35,
             text_scale: 1.0,
-            ambience: true,
             tutorial_enabled: true,
         }
     }

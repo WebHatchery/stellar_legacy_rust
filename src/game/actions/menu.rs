@@ -154,12 +154,7 @@ impl Game {
     fn handle_open_settings(&mut self, action: UiAction) -> Option<StateTransition> {
         match action {
             UiAction::OpenSettings => {
-                // Reuse the shared display/settings overlay (F1) from the menu.
-                self.settings_open = true;
-                self.presentation
-                    .overlay_scroll
-                    .set(macroquad_toolkit::ui::ScrollArea::new());
-                self.help_open = false;
+                macroquad_toolkit::menu::open_settings();
                 None
             }
 
@@ -170,8 +165,8 @@ impl Game {
     fn handle_exit_game(&mut self, action: UiAction) -> Option<StateTransition> {
         match action {
             UiAction::ExitGame => {
-                // Native desktop quit; on WebGL there is no window to close.
-                std::process::exit(0);
+                macroquad_toolkit::menu::quit_game();
+                None
             }
 
             _ => None,

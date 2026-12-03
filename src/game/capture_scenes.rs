@@ -112,7 +112,9 @@ impl Game {
         if scene == "milestones" {
             self.presentation.history_page.set(2);
         }
-        self.presentation.utilities.set(scene == "utilities");
+        if scene == "utilities" {
+            macroquad_toolkit::menu::open();
+        }
         self.presentation.instruments.set(scene == "instruments");
     }
     fn capture_warning_state(&mut self, scene: &str) {

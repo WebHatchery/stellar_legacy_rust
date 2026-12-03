@@ -21,7 +21,6 @@ pub struct Presentation {
     /// The Systems card shows Continuity & culture instead of immediate care.
     pub continuity_open: Cell<bool>,
     pub selected_agenda: Cell<usize>,
-    pub utilities: Cell<bool>,
     pub instruments: Cell<bool>,
     /// The contract view discloses scoring and reached milestones.
     pub contract_detail: Cell<bool>,

@@ -7,6 +7,8 @@
 
 use macroquad::prelude::*;
 use macroquad_toolkit::capture;
+use macroquad_toolkit::menu::{self, PauseAction};
+use macroquad_toolkit::settings::SettingsFeatures;
 
 mod achievements;
 mod audio;
@@ -125,6 +127,33 @@ const SETTINGS_GAME_NAME: &str = "stellar_legacy";
 /// Run the game loop and the optional screenshot/capture harness.
 pub async fn run() {
     macroquad_toolkit::crash::install_crash_log("stellar_legacy");
+    menu::install_with_defaults(
+        "stellar_legacy",
+        SettingsFeatures {
+            audio: true,
+            ambience: true,
+            fullscreen: true,
+            ..Default::default()
+        },
+        game::default_window_settings(),
+    );
+    if capture::capture_requested("STELLAR_LEGACY") {
+        set_fullscreen(false);
+    }
+    menu::set_pause_actions(&[
+        PauseAction {
+            id: "save",
+            label: "Save Game",
+        },
+        PauseAction {
+            id: "help",
+            label: "Help",
+        },
+    ]);
+    menu::set_menu_actions(&[PauseAction {
+        id: "options",
+        label: "Display Options",
+    }]);
     let mut game = Game::new().await;
 
     if let Some(configs) = capture::CaptureConfig::all_from_env("STELLAR_LEGACY") {
@@ -142,8 +171,7 @@ pub async fn run() {
                 // own label on the next capture frame.
                 macroquad_toolkit::ui::begin_audit();
                 macroquad_toolkit::ui::begin_collision_audit();
-                game.update(dt);
-                game.draw();
+                frame(&mut game, dt);
                 if frame_no >= config.frames {
                     end_target_audit();
                     report_touch_targets(&config.scene);
@@ -165,9 +193,21 @@ pub async fn run() {
 
     loop {
         let dt = get_frame_time().min(0.1);
+        frame(&mut game, dt);
+        analytics.update(game.analytics_playing() && !menu::is_open());
+        next_frame().await;
+    }
+}
+
+/// One frame of the game under the shared menu.
+fn frame(game: &mut Game, dt: f32) {
+    menu::set_in_game(game.in_game());
+    if menu::begin_frame() {
         game.update(dt);
         game.draw();
-        analytics.update(game.analytics_playing());
-        next_frame().await;
+        menu::end_frame();
+    }
+    while let Some(event) = menu::take_event() {
+        game.handle_menu(event);
     }
 }
