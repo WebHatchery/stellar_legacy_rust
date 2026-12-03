@@ -97,14 +97,30 @@ fn assert_capture_accessibility(scene: &str) {
 }
 
 /// Window configuration shared by the desktop and capture runtime.
+///
+/// Native builds open fullscreen when the saved (or default) setting asks for
+/// it, so the 1920×1080 canvas maps 1:1 onto a 1080p display instead of being
+/// letterboxed into a title-bar-clamped window. Captures keep their exact
+/// requested client size.
 pub fn window_conf() -> Conf {
-    capture::capture_window_conf(
+    #[allow(unused_mut)]
+    let mut conf = capture::capture_window_conf(
         "STELLAR_LEGACY",
         "Stellar Legacy",
         ui::LOGICAL_WIDTH as i32,
         ui::LOGICAL_HEIGHT as i32,
-    )
+    );
+    #[cfg(not(target_arch = "wasm32"))]
+    if !capture::capture_requested("STELLAR_LEGACY") {
+        conf.fullscreen = game::saved_window_settings(SETTINGS_GAME_NAME).fullscreen;
+    }
+    conf
 }
+
+/// Storage name for settings read before game data loads; matches
+/// `game_name` in `assets/data/game_config.json`.
+#[cfg(not(target_arch = "wasm32"))]
+const SETTINGS_GAME_NAME: &str = "stellar_legacy";
 
 /// Run the game loop and the optional screenshot/capture harness.
 pub async fn run() {

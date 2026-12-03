@@ -65,8 +65,23 @@ fn current_decision_key(sim: &SimState) -> Option<String> {
     }
 }
 
+/// Saved window settings, with fullscreen as this game's default.
+///
+/// The canvas is authored at 1920×1080 and only shows pixel-for-pixel when the
+/// window's client area is 1920×1080. On a 1080p monitor a decorated window is
+/// clamped by the title bar and taskbar (1920×907 measured), which letterboxes
+/// the canvas down, so a fresh install starts fullscreen. An explicit windowed
+/// choice in Settings is still honoured.
+pub(crate) fn saved_window_settings(game_name: &str) -> GameSettings {
+    let defaults = GameSettings {
+        fullscreen: true,
+        ..GameSettings::default()
+    };
+    GameSettings::load_with_defaults(game_name, &defaults).unwrap_or(defaults)
+}
+
 fn startup_window_settings(game_name: &str) -> GameSettings {
-    let mut settings = GameSettings::load(game_name);
+    let mut settings = saved_window_settings(game_name);
     let capture_mode = macroquad_toolkit::capture::capture_requested("STELLAR_LEGACY");
     #[cfg(target_arch = "wasm32")]
     {
@@ -76,10 +91,8 @@ fn startup_window_settings(game_name: &str) -> GameSettings {
     if capture_mode {
         settings.fullscreen = false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    if !capture_mode && settings.fullscreen {
-        set_fullscreen(true);
-    }
+    // Native fullscreen is requested at window creation (`window_conf`), so
+    // the first frame already has the full 1920×1080 surface.
     settings
 }
 
