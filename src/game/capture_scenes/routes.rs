@@ -16,7 +16,11 @@ pub(super) fn capture(game: &mut Game, scene: &str) {
         "welcome" => game.capture_welcome(),
         "green" | "founding" | "founding_full" => game.capture_green(scene),
         "crt_off" => game.capture_crt_off(),
-        "settings" => game.capture_settings(),
+        "settings"
+        | "settings_compact"
+        | "shared_settings"
+        | "settings_council"
+        | "settings_council_compact" => game.capture_settings(),
         "help" => game.capture_help(),
         "heritage" => game.capture_heritage(),
         "boot" => game.capture_boot(),
@@ -123,7 +127,6 @@ impl Game {
         // Delegate one category so the capture shows both toggle states.
         self.delegation_defaults.mission_milestone = true;
         self.state = crate::state::GameState::Menu(MenuState::new(true));
-        self.settings_open = true;
     }
 
     fn capture_help(&mut self) {

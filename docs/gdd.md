@@ -345,8 +345,8 @@ current grievance and the school/archive/custody action. Discipline
 controls show school funding dates, knowledge-preservation
 benefits, existing archives and custodians. Custody explains its lasting choice
 and stops offering another appointment once a custodian exists.
-The cog menu (top right, or Esc) contains Save game, Settings, Help and Return to menu.
-Pause/Resume and speed controls remain reachable above blocking decisions,
+The cog menu (top right, or Esc) contains Save game, shared full-window Settings, Help and Return to menu. The title Settings button and F1 open the same shared page directly. From a pause menu, Apply or Cancel returns to that menu; title/F1 returns to the title or gameplay state that opened it. Common audio/fullscreen controls share the page with CRT style, text-size and tutorial preferences, plus a separate Council defaults tab for new-voyage delegation. The authored 1920x1080 canvas scales to the available client area. Native desktop starts fullscreen to avoid a decorated window being clamped by the taskbar/title bar; the player’s saved fullscreen choice is honoured, and no resolution picker or forced desktop mode is used.
+  Pause/Resume and speed controls remain reachable above blocking decisions,
 in port as well as underway. With no decision pending, port and Homecoming
 review replace the speed bank with an In port or Report review plate. A status
 line under the controls, before the cog, distinguishes explicit pause, guide hold, decision
@@ -411,8 +411,9 @@ starting budget alone does not prevent creating an unpaid waiting job.
 Amber is the default color scheme, with Green and Slate available. Scanlines and
 flicker default off. Master sound and ambience are independently controlled.
 The interface is authored for one 1920×1080 canvas, scaled to fit the window or
-browser canvas. Text size is 75–150%, saved with a visible reset. Settings
-retains a fixed Close settings control.
+browser canvas. Text size offers 75%, 100%, 125% and 150% presets; an existing
+non-preset is kept until changed. Shared Settings provides one Apply/Cancel route
+back to the originating title or pause menu.
 
 ### 9.1 Screen briefs
 

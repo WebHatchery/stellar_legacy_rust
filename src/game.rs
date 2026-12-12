@@ -9,6 +9,7 @@ mod checkpoints;
 mod progression;
 mod realtime;
 mod render;
+mod shared_settings;
 mod tutorial;
 
 use crate::audio::{AudioManager, Cue};
@@ -72,11 +73,9 @@ fn current_decision_key(sim: &SimState) -> Option<String> {
 
 /// Saved window settings, with fullscreen as this game's default.
 ///
-/// The canvas is authored at 1920×1080 and only shows pixel-for-pixel when the
-/// window's client area is 1920×1080. On a 1080p monitor a decorated window is
-/// clamped by the title bar and taskbar (1920×907 measured), which letterboxes
-/// the canvas down, so a fresh install starts fullscreen. An explicit windowed
-/// choice in Settings is still honoured.
+/// The canvas is authored at 1920×1080. A decorated window has less client area
+/// than the desktop due to its title bar and taskbar, so native installs start
+/// fullscreen; an explicit saved windowed choice remains honoured and scales to fit.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn saved_window_settings(game_name: &str) -> GameSettings {
     let defaults = default_window_settings();
@@ -130,8 +129,6 @@ pub struct Game {
     display: DisplaySettings,
     /// Persisted default council delegation applied to each new voyage (§5.4).
     delegation_defaults: crate::state::sim::DelegationSettings,
-    /// Whether the F1 display-settings overlay is open.
-    settings_open: bool,
     /// Whether the F2 help/controls overlay is open.
     help_open: bool,
     /// One-time onboarding flags (persisted separately from the campaign save).
@@ -226,7 +223,7 @@ pub struct Game {
 
 impl Game {
     pub fn analytics_playing(&self) -> bool {
-        matches!(self.state, GameState::Gameplay(_)) && !self.settings_open && !self.help_open
+        matches!(self.state, GameState::Gameplay(_)) && !self.help_open
     }
 
     /// Whether a voyage is under way, for the shared menu's in-game entries.
@@ -246,13 +243,11 @@ impl Game {
             menu::MenuEvent::ExitToMenu => UiAction::ToMenu,
             menu::MenuEvent::Action("save") => UiAction::SaveGame,
             menu::MenuEvent::Action("help") => UiAction::OpenHelp,
-            menu::MenuEvent::Action("options") => {
-                self.settings_open = true;
-                self.presentation.overlay_scroll.set(ScrollArea::new());
-                self.help_open = false;
+            menu::MenuEvent::SettingsApplied(_) => {
+                self.adopt_settings();
                 return;
             }
-            menu::MenuEvent::Action(_) | menu::MenuEvent::SettingsApplied(_) => return,
+            menu::MenuEvent::Action(_) => return,
         };
         self.events.push(action);
     }
@@ -312,7 +307,6 @@ impl Game {
             crt_style,
             display,
             delegation_defaults,
-            settings_open: false,
             help_open: false,
             onboarding,
             welcome_open: false,
@@ -367,34 +361,21 @@ impl Game {
             return;
         }
 
-        // F10 toggles the CRT effect outright; F1 opens Settings.
+        // F10 toggles the CRT effect outright; F1 opens the shared Settings page.
         if is_key_pressed(KeyCode::F10) {
             self.display.crt_enabled = !self.display.crt_enabled;
             self.persist_display();
         }
         if self.boot.is_done() && is_key_pressed(KeyCode::F1) {
-            if self.settings_open {
-                self.close_display_settings();
-            } else {
-                menu::open_settings();
-            }
+            menu::open_settings();
             self.help_open = false;
         }
-        if self.boot.is_done() && !self.settings_open && is_key_pressed(KeyCode::F2) {
+        if self.boot.is_done() && is_key_pressed(KeyCode::F2) {
             self.help_open = !self.help_open;
-            self.settings_open = false;
         }
-        // Esc closes whichever panel is open (help first, then settings);
-        // otherwise it falls through to the shared menu.
-        if self.boot.is_done()
-            && (self.help_open || self.settings_open)
-            && macroquad_toolkit::menu::take_escape()
-        {
-            if self.help_open {
-                self.help_open = false;
-            } else {
-                self.close_display_settings();
-            }
+        // Help keeps its local Escape behaviour; Settings owns Escape in the shared menu.
+        if self.boot.is_done() && self.help_open && menu::take_escape() {
+            self.help_open = false;
         }
 
         // Boot log plays once before the menu; any input skips it. Capture mode
@@ -444,13 +425,12 @@ impl Game {
     /// legacy, arrows move the selection, Enter begins the voyage. In gameplay,
     /// a blocking council modal takes the number keys for its options, otherwise
     /// the number keys switch screen tabs. Time advances on its own (real-time
-    /// loop §1), so there is no manual step key. Suppressed while the settings or
-    /// help panel is up.
+    /// loop §1), so there is no manual step key. Suppressed while the help panel or shared menu is up.
     fn gather_keyboard_actions(&mut self, actions: &mut Vec<UiAction>) {
         if matches!(self.state, GameState::Gameplay(_)) && is_key_pressed(KeyCode::Space) {
             actions.push(UiAction::TogglePause);
         }
-        if self.settings_open || self.help_open {
+        if self.help_open {
             return;
         }
 
@@ -525,6 +505,7 @@ impl Game {
     fn persist_display(&mut self) {
         self.crt_style = self.display.crt_style();
         ui::term::set_phosphor(self.display.phosphor);
+        self.publish_settings();
         if let Err(err) = self.display.save(&self.data.config.game_name) {
             self.notifications
                 .warning(format!("Display settings not saved: {err}"));
@@ -543,49 +524,6 @@ impl Game {
             self.notifications
                 .warning(format!("Onboarding flag not saved: {err}"));
         }
-    }
-
-    /// Apply an intent from the display-settings overlay.
-    fn close_display_settings(&mut self) {
-        self.settings_open = false;
-        menu::return_to_settings();
-    }
-
-    fn apply_display_action(&mut self, action: crate::ui::settings::DisplayAction) {
-        use crate::ui::settings::DisplayAction;
-        match action {
-            DisplayAction::ToggleCrt => self.display.crt_enabled = !self.display.crt_enabled,
-            DisplayAction::ToggleScanlines => self.display.scanlines = !self.display.scanlines,
-            DisplayAction::ToggleFlicker => self.display.flicker = !self.display.flicker,
-            DisplayAction::SetPhosphor(p) => self.display.phosphor = p,
-            DisplayAction::SetTextScale(value) => {
-                self.display.text_scale = value.clamp(0.75, 1.5);
-                self.presentation.overlay_scroll.set(ScrollArea::new());
-            }
-            DisplayAction::ToggleTutorial => {
-                self.display.tutorial_enabled = !self.display.tutorial_enabled;
-                if self.display.tutorial_enabled {
-                    if let GameState::Gameplay(gameplay) = &self.state {
-                        self.tutorial_open = !gameplay.sim.tutorial_dismissed;
-                    }
-                } else {
-                    self.tutorial_open = false;
-                }
-            }
-            DisplayAction::ToggleDelegationDefault(category) => {
-                self.delegation_defaults.toggle(category);
-                if let Err(err) = crate::settings::save_delegation(
-                    &self.delegation_defaults,
-                    &self.data.config.game_name,
-                ) {
-                    self.notifications
-                        .warning(format!("Delegation defaults not saved: {err}"));
-                }
-                return; // no CRT re-derive needed
-            }
-            DisplayAction::Close => self.close_display_settings(),
-        }
-        self.persist_display();
     }
 
     /// Seconds since the current blocking modal appeared, resetting the clock

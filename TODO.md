@@ -28,11 +28,10 @@ local builds and agent-driven input; investigation items are not confirmed bugs.
 
 ## Desktop resolution
 
-- [ ] **P2 - Verify and fix the actual 1920x1080 client area.** Check the default
-  window with a fresh profile and no size overrides. The reference is 1280x720. Check for a capture override before changing startup behavior.
-  Correct any mismatch while preserving saved choices and smaller viewports.
-  Repeat the hidden capture for `shared_settings` at 1920x1080, confirm the PNG
-  dimensions and check Settings, gameplay layout and pointer alignment.
+- [x] Capture shared Settings at the available large and compact surfaces, including the Council defaults tab. Visual review found no clipped controls: General paginates at the smaller capture, while the Council defaults remain visible together.
+- [ ] **P2 - Verify native fullscreen and saved windowed geometry in a fresh isolated profile.** Screen bounds are 1920×1080 and the Windows work area is 1920×1032. A hidden decorated-window request for 1920×1080 was clamped to 1904×1022; a hidden `-Fullscreen` capture also returned 1904×1022, so it does not prove the actual 1920×1080 fullscreen framebuffer. This pass did not change desktop mode or real preferences. Keep native fullscreen as the default, preserve saved windowed/fullscreen selection, and do not add a resolution picker. Record live client size and pointer alignment during a future isolated desktop check.
+
+Capture evidence: `docs/verification/ui_settings.png` and `ui_settings_council.png` (1904×1022); `ui_settings_compact.png` (1264×681); `ui_settings_council_compact.png` (1280×720). The captures were hidden and did not edit real saves or settings.
 
 ## UI Simplification
 

@@ -150,11 +150,8 @@ pub async fn run() {
             label: "Help",
         },
     ]);
-    menu::set_settings_page(PauseAction {
-        id: "options",
-        label: "Display & Council",
-    });
     let mut game = Game::new().await;
+    game.publish_settings();
 
     if let Some(configs) = capture::CaptureConfig::all_from_env("STELLAR_LEGACY") {
         for config in configs {

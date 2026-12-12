@@ -26,7 +26,6 @@ pub mod navigation;
 pub mod prep;
 pub mod presentation;
 pub mod recovery_warning;
-pub mod settings;
 pub mod shell;
 pub mod ship_builder;
 pub mod ship_schematic;

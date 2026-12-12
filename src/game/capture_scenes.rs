@@ -31,11 +31,11 @@ impl Game {
     /// Seed a deterministic state for the headless screenshot harness.
     pub fn begin_capture_scene(&mut self, scene: &str) {
         macroquad_toolkit::menu::close();
-        let scene = if scene == "shared_settings" {
-            macroquad_toolkit::menu::open_settings();
-            "menu"
-        } else {
-            scene
+        let (scene, settings_tab) = match scene {
+            "settings" | "settings_compact" | "shared_settings" => ("menu", Some(0)),
+            "settings_council" | "settings_council_compact" => ("menu", Some(1)),
+            "settings_gameplay" => ("gameplay", Some(0)),
+            _ => (scene, None),
         };
         let (scene, form_offset) = scene
             .split_once('@')
@@ -55,7 +55,6 @@ impl Game {
         self.capture_run_secs = None;
         self.custody_picker = None;
         self.obligation_detail = None;
-        self.settings_open = false;
         self.help_open = false;
         self.obligation_resolved_tab.set(false);
         self.boot.finish();
@@ -66,12 +65,6 @@ impl Game {
         self.abort_confirm.set(false);
         self.display = crate::settings::DisplaySettings::default();
         let scene = display::prepare(scene, &mut self.display);
-        let scene = if scene == "settings_gameplay" {
-            self.settings_open = true;
-            "gameplay"
-        } else {
-            scene
-        };
         self.crt_style = self.display.crt_style();
         ui::term::set_phosphor(self.display.phosphor);
         self.delegation_defaults = crate::state::sim::DelegationSettings::default();
@@ -97,6 +90,11 @@ impl Game {
             });
         self.capture_warning_state(scene);
         self.capture_presentation(scene);
+        self.publish_settings();
+        if let Some(tab) = settings_tab {
+            macroquad_toolkit::menu::open_settings_tab(tab);
+            macroquad_toolkit::menu::open_settings();
+        }
     }
 
     fn capture_presentation(&mut self, scene: &str) {

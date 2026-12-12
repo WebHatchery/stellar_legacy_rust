@@ -88,8 +88,8 @@ a keyboard is optional. Drag lists to scroll.
 | **Voyage / Drydock / Market** | Choose and prepare charters, and trade while in port. |
 | **Voyage / Contract** | Follow mission progress; tap **REVIEW MANDATE** for authority rules. |
 | **History** | Read earlier voyages, obligations, milestones and the full ship's log. |
-| **Cog or Esc menu** | Resume, Settings (volume, ambience, fullscreen), Display Options, Save Game, Help, Exit to Menu or Exit Game; use **CONTINUE** to resume a saved game. |
-| **Settings (F1) → Display & Council** | Adjust text size, colour scheme, CRT effects, tutorial and council-default settings. |
+| **Cog or Esc menu** | Resume, shared Settings, Save Game, Help, Exit to Menu or Exit Game; use **CONTINUE** to resume a saved game. |
+| **Settings (title button or F1)** | Full-window audio and fullscreen controls, text size, colour scheme, CRT effects, tutorial and a Council defaults tab. |
 
 Saves are local. On Windows, **HELP → OPEN SAVE FOLDER** opens their location.
 Campaigns autosave every 30 seconds of active application time, including in
@@ -130,21 +130,9 @@ The game remains readable with audio muted.
 
 ## Display and sound
 
-Preparation focuses on whether to provision or launch: available credits,
-stores, purchase costs, and conflicting or imminent promises precede the
-launch action. The selected approach and posture remain beside launch. The
-Bridge gives imminent promises their own review action alongside resource
-recovery, so a shortage cannot hide a due commitment.
+The game is authored for a 1920x1080 canvas. Larger and smaller windows and browser canvases scale that layout to fit. On desktop, fullscreen starts on by default so the authored canvas can use a 1080p display without the taskbar/title bar reducing the client area; an explicit saved windowed/fullscreen choice is honoured. The Settings page includes shared fullscreen and audio controls plus this game’s display-style and guidance choices. Text size offers 75%, 100%, 125% and 150% presets; an existing non-preset value is preserved unless changed. Apply and Cancel return to the screen that opened Settings.
 
-The game is designed for a single 1920×1080 desktop canvas. Larger or smaller
-windows, and the browser canvas, show that same layout scaled to fit. In
-**Display Options**, **Text size** is a 75–150% preference with a visible
-**Reset** button; it defaults to 100% and saves automatically. The dialog keeps **Back to Settings** fixed while
-its contents scroll. It does not change the simulation or campaign save.
-
-Color scheme offers Amber (default), Green and Slate. Scanlines and flicker
-start disabled; sound remains optional. These preferences are separate from
-campaign state.
+The Council defaults tab sets who resolves each event category on new voyages. Colour scheme offers Amber (default), Green and Slate; scanlines and flicker start disabled. Display and council preferences are separate from campaign state. There is no resolution picker; the fixed canvas scales to the available client area.
 
 ## Development
 

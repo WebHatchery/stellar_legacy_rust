@@ -17,7 +17,7 @@ impl Game {
         let pointer = Pointer::read(|p| virtual_ui.screen_to_ui(p));
         self.presentation
             .overlay_active
-            .set(self.settings_open || self.help_open || self.welcome_open);
+            .set(self.help_open || self.welcome_open);
         let base_pointer = if self.presentation.overlay_active.get() {
             pointer.suppressed()
         } else {
@@ -25,9 +25,9 @@ impl Game {
         };
         let actions = self.draw_scene(show_boot, base_pointer, modal_reveal, log_reveal);
 
-        // The F1/F2 panels float above everything and capture their own input.
-        let (display_actions, help_action, time_actions, welcome_dismiss) =
-            self.draw_overlays(pointer);
+        // The F2 help panel floats above everything and captures its own input;
+        // shared Settings replaces the game frame entirely.
+        let (help_action, time_actions, welcome_dismiss) = self.draw_overlays(pointer);
         for action in time_actions {
             self.events.push(action);
         }
@@ -39,13 +39,10 @@ impl Game {
         end_virtual_ui_frame();
         // While a panel or the welcome overlay is open, swallow the underlying
         // screen's intents.
-        if !self.settings_open && !self.help_open && !self.welcome_open {
+        if !self.help_open && !self.welcome_open {
             for action in actions {
                 self.events.push(action);
             }
-        }
-        for action in display_actions {
-            self.apply_display_action(action);
         }
         match help_action {
             Some(ui::help::HelpAction::Close) => self.help_open = false,
@@ -129,31 +126,12 @@ impl Game {
     fn draw_overlays(
         &mut self,
         pointer: Pointer,
-    ) -> (
-        Vec<ui::settings::DisplayAction>,
-        Option<ui::help::HelpAction>,
-        Vec<UiAction>,
-        bool,
-    ) {
-        let display_actions = if self.settings_open {
-            ui::settings::draw(
-                &self.display,
-                &self.delegation_defaults,
-                &self.presentation,
-                pointer,
-            )
-        } else {
-            Vec::new()
-        };
+    ) -> (Option<ui::help::HelpAction>, Vec<UiAction>, bool) {
         let help_action = self.help_open.then(|| self.draw_help(pointer)).flatten();
         let mut time_actions = Vec::new();
         if let GameState::Gameplay(gameplay) = &self.state {
             // A lost vessel has no clock left to run.
-            if !self.settings_open
-                && !self.help_open
-                && !self.welcome_open
-                && gameplay.sim.terminal.is_none()
-            {
+            if !self.help_open && !self.welcome_open && gameplay.sim.terminal.is_none() {
                 let fuel_stalled =
                     ui::contract_systems::mission_clock_status(&gameplay.sim, &self.data).1;
                 let clock = ui::time_controls::ClockState::of(
@@ -167,7 +145,7 @@ impl Game {
         let welcome_dismiss = self.welcome_open
             && matches!(self.state, GameState::Menu(_))
             && ui::welcome::draw(&self.data.config.welcome, pointer);
-        (display_actions, help_action, time_actions, welcome_dismiss)
+        (help_action, time_actions, welcome_dismiss)
     }
 
     fn draw_help(&self, pointer: Pointer) -> Option<ui::help::HelpAction> {
@@ -193,7 +171,6 @@ impl Game {
     fn draw_crt_overlay(&mut self) {
         if self.display.crt_enabled
             && matches!(self.state, GameState::Menu(_))
-            && !self.settings_open
             && !self.help_open
             && !self.welcome_open
         {
