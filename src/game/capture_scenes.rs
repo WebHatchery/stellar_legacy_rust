@@ -30,6 +30,13 @@ fn is_agenda_scene(scene: &str) -> bool {
 impl Game {
     /// Seed a deterministic state for the headless screenshot harness.
     pub fn begin_capture_scene(&mut self, scene: &str) {
+        macroquad_toolkit::menu::close();
+        let scene = if scene == "shared_settings" {
+            macroquad_toolkit::menu::open_settings();
+            "menu"
+        } else {
+            scene
+        };
         let (scene, form_offset) = scene
             .split_once('@')
             .map_or((scene, None), |(name, offset)| {

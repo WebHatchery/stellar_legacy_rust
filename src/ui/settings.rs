@@ -34,7 +34,7 @@ pub fn draw(
     draw_rectangle(0.0, 0.0, bounds.w, bounds.h, Color::new(0.0, 0.0, 0.0, 0.8));
     occlude(bounds);
     let layout = layout(bounds.w, bounds.h, display.text_scale);
-    term_panel(layout.panel, Some("DISPLAY OPTIONS"));
+    term_panel(layout.panel, Some("DISPLAY & COUNCIL"));
     // The settings panel covers the underlying menu, while the dimmed margins
     // remain visible as orientation. Register the opaque panel for collision
     // and contrast auditing so covered menu labels are not counted as peers.
@@ -212,7 +212,7 @@ fn draw_entries(
     }
     scroll.draw_scrollbar(layout.view, total);
     presentation.overlay_scroll.set(scroll);
-    if term_button(layout.close, "Close options", true, pointer) {
+    if term_button(layout.close, "Back to Settings", true, pointer) {
         actions.push(DisplayAction::Close);
     }
     actions

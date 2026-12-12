@@ -367,17 +367,20 @@ impl Game {
             return;
         }
 
-        // F10 toggles the CRT effect outright; F1 opens the display panel.
+        // F10 toggles the CRT effect outright; F1 opens Settings.
         if is_key_pressed(KeyCode::F10) {
             self.display.crt_enabled = !self.display.crt_enabled;
             self.persist_display();
         }
         if self.boot.is_done() && is_key_pressed(KeyCode::F1) {
-            self.settings_open = !self.settings_open;
-            self.presentation.overlay_scroll.set(ScrollArea::new());
+            if self.settings_open {
+                self.close_display_settings();
+            } else {
+                menu::open_settings();
+            }
             self.help_open = false;
         }
-        if self.boot.is_done() && is_key_pressed(KeyCode::F2) {
+        if self.boot.is_done() && !self.settings_open && is_key_pressed(KeyCode::F2) {
             self.help_open = !self.help_open;
             self.settings_open = false;
         }
@@ -390,7 +393,7 @@ impl Game {
             if self.help_open {
                 self.help_open = false;
             } else {
-                self.settings_open = false;
+                self.close_display_settings();
             }
         }
 
@@ -543,6 +546,11 @@ impl Game {
     }
 
     /// Apply an intent from the display-settings overlay.
+    fn close_display_settings(&mut self) {
+        self.settings_open = false;
+        menu::return_to_settings();
+    }
+
     fn apply_display_action(&mut self, action: crate::ui::settings::DisplayAction) {
         use crate::ui::settings::DisplayAction;
         match action {
@@ -575,7 +583,7 @@ impl Game {
                 }
                 return; // no CRT re-derive needed
             }
-            DisplayAction::Close => self.settings_open = false,
+            DisplayAction::Close => self.close_display_settings(),
         }
         self.persist_display();
     }
